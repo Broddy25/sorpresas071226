@@ -1,0 +1,86 @@
+name: Dar Sorpresa
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Informe diario de avance del fondo. GitHub usa UTC:
+    # 22:00 UTC = 18:00 en Venezuela (UTC-4).
+    - cron: "0 22 * * *"
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "Qué ejecutar manualmente"
+        type: choice
+        options:
+          - informe-diario
+          - db-push
+        default: informe-diario
+
+permissions:
+  contents: read
+
+jobs:
+  # ── 1. Revisa que el proyecto compile en cada push / pull request ──────────
+  ci:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Tipos (TypeScript)
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true # avisa pero no bloquea
+      - name: Build
+        run: npm run build
+        env:
+          TURSO_DATABASE_URL: file:ci.db
+          SESSION_SECRET: ci-solo-para-build-0123456789abcdef
+
+  # ── 2. Informe diario: cada día llama a la app desplegada en Vercel ────────
+  informe-diario:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.accion == 'informe-diario')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pedir el informe diario a la app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::Faltan los secretos APP_URL y CRON_SECRET (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          code=$(curl -sS --retry 3 --retry-delay 10 -o respuesta.json -w "%{http_code}" \
+            -H "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/informe-diario")
+          cat respuesta.json; echo
+          [ "$code" = "200" ]
+
+  # ── 3. Crear / actualizar las tablas en Turso (solo manual) ────────────────
+  db-push:
+    if: github.event_name == 'workflow_dispatch' && inputs.accion == 'db-push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Aplicar esquema en Turso
+        run: npm run db:push -- --force
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
