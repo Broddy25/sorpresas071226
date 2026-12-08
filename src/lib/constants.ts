@@ -60,3 +60,6 @@ export function normCedula(s: string) {
   return String(s ?? "").trim().toUpperCase().replace(/\s+/g, "").replace(/^([VEJPG])-?/, "$1-");
 }
 export const soloDigitos = (s: string) => String(s ?? "").replace(/\D/g, "");
+
+/** Fecha (YYYY-MM-DD) según la hora de Venezuela. */
+export const fechaCaracas = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);

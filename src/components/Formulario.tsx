@@ -4,7 +4,6 @@ import { ClipboardPaste, ImageIcon, ScanText, ShieldCheck, UploadCloud, Users } 
 import { BANCOS, PARROQUIAS, nombreMes } from "@/lib/constants";
 import { extraerDatos, TEXTO_EJEMPLO, ultimos4Celular, vacio, type DatosComprobante } from "@/lib/ocr-parser";
 import { inp, lbl, post } from "@/lib/client";
-import type { PanelProps } from "@/lib/types";
 
 const CAMPOS_COMP = [
   ["referencia", "N° de referencia *", "000123456789"],
@@ -15,7 +14,7 @@ const CAMPOS_COMP = [
   ["concepto", "Concepto", "Aporte Dar Sorpresa"],
 ] as const;
 
-export default function Formulario({ periodo, onDone }: PanelProps & { onDone: () => void }) {
+export default function Formulario({ periodo, onDone }: { periodo: string; onDone: () => void }) {
   const [form, setForm] = useState({ cedulaRemitente: "", cedulaRemitido: "", nombreApellido: "", correo: "", telefono: "", parroquia: "", banco: "" });
   const [comp, setComp] = useState<DatosComprobante>({ ...vacio });
   const [textoOcr, setTextoOcr] = useState("");

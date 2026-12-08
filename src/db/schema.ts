@@ -27,6 +27,7 @@ export const inscripciones = sqliteTable(
     montoCents: integer("monto_cents").notNull().default(0),
     concepto: text("concepto"),
     estado: text("estado").notNull().default("pendiente"), // pendiente | verificado | rechazado
+    verificadoEn: integer("verificado_en", { mode: "timestamp" }),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(now),
   },
   (t) => [
@@ -83,9 +84,18 @@ export const informes = sqliteTable("informes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   cicloId: integer("ciclo_id").references(() => ciclos.id, { onDelete: "set null" }),
   periodo: text("periodo").notNull(),
+  tipo: text("tipo").notNull().default("mensual"), // mensual | diario
+  fecha: text("fecha"), // YYYY-MM-DD (informes diarios, hora de Venezuela)
   destinatario: text("destinatario").notNull(),
   asunto: text("asunto").notNull(),
   contenido: text("contenido").notNull(),
   estado: text("estado").notNull().default("registrado"), // registrado | enviado
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(now),
+});
+
+/** Contador por clave para limitar intentos (login, inscripciones públicas). */
+export const limites = sqliteTable("limites", {
+  clave: text("clave").primaryKey(),
+  cuenta: integer("cuenta").notNull().default(0),
+  inicio: integer("inicio").notNull(), // segundos unix
 });

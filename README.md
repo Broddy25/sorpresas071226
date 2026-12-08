@@ -1,22 +1,37 @@
 # Dar Sorpresa
 
-Sistema de sorpresas mensuales: inscripción de miembros con comprobante de pago (OCR en el navegador), verificación, lista de 12 seleccionados el día 28, emisión el día 1 e informe el día 2 a `lochitaclub@gmail.com`.
+Sistema de sorpresas mensuales: inscripción con comprobante de pago (OCR en el navegador), verificación, **12 seleccionados el día 28**, emisión el día 1 e informes a `lochitaclub@gmail.com` (mensual el día 2 y **diario de avance del fondo**).
 
 **Stack:** Next.js 16 · React 19 · Drizzle ORM · Turso (libSQL) · Tailwind 4 · Tesseract.js
 
-## Reglas del sistema
+## Menú principal
 
-- Fondo sorpresa = **25 %** del total de comprobantes **verificados**, dividido entre **12**.
-- Los montos se guardan en **céntimos** (enteros). Los céntimos que sobran se reparten de a 1 entre las primeras posiciones.
-- Del celular de origen solo se guardan los **últimos 4 dígitos**, también en el texto del OCR.
+| Sección | Acceso | Contenido |
+|---|---|---|
+| **Inscribir miembro** | público | Formulario + comprobante. Límite de 15 inscripciones/hora por conexión. |
+| **Admin** | clave de **4 letras + 4 números** | 12 seleccionados y emisión · Miembros y verificación · Informes (diario y mensual) · Variables de Vercel |
+
+Públicamente solo se ven cifras agregadas (miembros, total, fondo). Los datos personales, comprobantes y la lista de 12 solo se ven dentro del Admin.
+
+## Reglas
+
+- Fondo sorpresa = **25 %** del total **verificado**, dividido entre **12**. Montos en **céntimos** enteros; los céntimos sobrantes se reparten de a 1 entre las primeras posiciones.
+- Del celular de origen solo se guardan los **últimos 4 dígitos** (también en el texto del OCR).
 - No se acepta la misma **referencia** dos veces, ni al mismo remitente dos veces en un periodo.
-- Una vez **emitido** el ciclo, ya no se pueden modificar inscripciones ni la lista.
-- Todo el sistema está protegido con una clave de administrador.
+- Una vez **emitido** el ciclo no se modifican inscripciones ni la lista.
+- Clave del Admin: se define en la variable `ADMIN_PASSWORD` de Vercel y debe tener **exactamente 4 letras y 4 números**. Tras **5 intentos fallidos** se bloquea 15 minutos por conexión.
 
-## 1. Base de datos en Turso
+> Una clave de 8 caracteres es más corta que lo recomendable. El bloqueo por intentos compensa parte del riesgo, pero evita claves obvias (nada de `ABCD1234`) y no la reutilices.
+
+## Informes
+
+- **Diario de avance del fondo** (Admin → Informes): total verificado acumulado, fondo 25 %, por persona, verificado hoy y ayer, promedio diario, proyección a fin de mes, pendientes y detalle día por día (según la fecha de verificación, hora de Venezuela). El botón lo genera y envía en el momento. GitHub Actions lo pide solo cada día a las 18:00 (Venezuela).
+- **Mensual (día 2):** lo envía el cron de Vercel (`vercel.json`) si el ciclo está emitido.
+- Sin `RESEND_API_KEY` los botones registran el informe y abren tu correo (`mailto:`); los envíos automáticos requieren esa clave. Con el remitente de prueba de Resend solo se puede enviar al correo dueño de la cuenta de Resend: para otro destino, verifica un dominio propio y ajusta `MAIL_FROM`.
+
+## 1. Turso
 
 ```bash
-# instalar CLI: https://docs.turso.tech/cli/installation
 turso auth login
 turso db create dar-sorpresa
 turso db show dar-sorpresa --url        # -> TURSO_DATABASE_URL
@@ -27,55 +42,53 @@ turso db tokens create dar-sorpresa     # -> TURSO_AUTH_TOKEN
 
 ```bash
 npm install
-cp .env.example .env.local     # completa los valores
-npm run db:push                # crea las tablas en Turso
+cp .env.example .env.local     # completa los valores (ADMIN_PASSWORD: 4 letras + 4 números)
+npm run db:push                # crea / actualiza las tablas
 npm run dev                    # http://localhost:3000
 ```
 
-Si dejas `TURSO_DATABASE_URL` vacío en local, se usa un archivo `local.db`.
+Sin `TURSO_DATABASE_URL` se usa un archivo `local.db`. Haz `git add package-lock.json` después del primer `npm install`.
 
 ## 3. GitHub
 
 ```bash
-git init
-git add .
-git commit -m "Dar Sorpresa v2"
+git init && git add . && git commit -m "Dar Sorpresa v3"
 git branch -M main
 git remote add origin https://github.com/TU-USUARIO/dar-sorpresa.git
 git push -u origin main
 ```
 
-`.env.local` y `local.db` están en `.gitignore`: nunca se suben.
+El workflow está en `.github/workflows/dar-sorpresa.yml`. En el repositorio: **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Para qué | Valor |
+|---|---|---|
+| `APP_URL` | informe diario | `https://TU-APP.vercel.app` |
+| `CRON_SECRET` | informe diario | el mismo que en Vercel |
+| `TURSO_DATABASE_URL` | job `db-push` (opcional) | URL de Turso |
+| `TURSO_AUTH_TOKEN` | job `db-push` (opcional) | token de Turso |
+
+Jobs del workflow: **ci** (typecheck, lint y build en cada push/PR), **informe-diario** (cron diario + botón manual en la pestaña *Actions → Run workflow*) y **db-push** (manual). GitHub pausa los workflows programados tras 60 días sin actividad en el repositorio.
 
 ## 4. Vercel
 
-1. En vercel.com: **Add New → Project → importa el repositorio**.
-2. En **Environment Variables** agrega:
+Importa el repositorio y agrega en **Environment Variables**:
 
 | Variable | Valor |
 |---|---|
-| `TURSO_DATABASE_URL` | URL `libsql://...` de tu base |
-| `TURSO_AUTH_TOKEN` | token de Turso |
-| `ADMIN_PASSWORD` | la clave para entrar al sistema |
+| `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | de Turso |
+| `ADMIN_PASSWORD` | 4 letras + 4 números |
 | `SESSION_SECRET` | `openssl rand -hex 32` |
 | `CRON_SECRET` | `openssl rand -hex 32` |
-| `RESEND_API_KEY` | *(opcional)* envío automático del informe |
-| `MAIL_FROM` | *(opcional)* remitente verificado en Resend |
+| `RESEND_API_KEY`, `MAIL_FROM` | opcionales (envío automático) |
 
-3. **Deploy**. Las tablas ya se crearon en el paso 2 (`npm run db:push`); Vercel no las crea solo.
-4. Comprueba `https://TU-APP.vercel.app/api/health` → `{"ok":true}`.
-
-## Informe del día 2
-
-- `vercel.json` programa un cron el día 2 de cada mes (10:00 hora de Venezuela) que envía el informe del mes anterior **si el ciclo está emitido** y existe `RESEND_API_KEY`.
-- Sin `RESEND_API_KEY`, el botón **Enviar informe** registra el informe y abre tu correo (`mailto:`) para enviarlo a mano.
-- Con el remitente de prueba de Resend (`onboarding@resend.dev`) solo se puede enviar al correo dueño de la cuenta de Resend. Para enviar a otro destino, verifica un dominio propio y ajusta `MAIL_FROM`.
+Después de **Deploy**, entra a *Admin → Variables de Vercel*: muestra qué variables están bien configuradas (nunca sus valores). Vercel no deja editar variables desde la propia app: se cambian en *Settings → Environment Variables* y se hace Redeploy. Si ya tenías una base creada con la versión anterior, vuelve a correr `npm run db:push` (agrega columnas y una tabla).
 
 ## Estructura
 
 ```
-src/app/            páginas (/ y /login) y API (/api/...)
-src/components/     Formulario, Miembros, Ciclo, Informe
-src/db/             esquema Drizzle (SQLite/Turso) y conexión
-src/lib/            reparto, estados del ciclo, OCR, autenticación, informe
+.github/workflows/  dar-sorpresa.yml (CI + informe diario + db-push)
+src/app/            página principal y API (/api/...)
+src/components/     Formulario, Admin, Ciclo, Miembros, Informe, InformeDiario, Config
+src/db/             esquema Drizzle (Turso) y conexión
+src/lib/            reparto, ciclo, OCR, auth, límites, informes
 ```

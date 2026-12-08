@@ -39,7 +39,7 @@ Generado por el sistema Dar Sorpresa.`;
   return { asunto, contenido };
 }
 
-async function enviarEmail(asunto: string, texto: string) {
+export async function enviarEmail(asunto: string, texto: string) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   const res = await fetch("https://api.resend.com/emails", {

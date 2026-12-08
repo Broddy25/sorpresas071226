@@ -40,6 +40,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if ("estado" in b) {
       if (!(ESTADOS_INSCRIPCION as readonly string[]).includes(b.estado)) throw new HttpError("Estado inválido");
       set.estado = b.estado;
+      if (b.estado === "verificado" && row.estado !== "verificado") set.verificadoEn = new Date();
+      if (b.estado !== "verificado") set.verificadoEn = null;
     }
     if ("monto" in b) {
       const c = aCentimos(b.monto);

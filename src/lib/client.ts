@@ -1,10 +1,6 @@
-/** fetch JSON; si la sesión expiró, vuelve al login. */
+/** fetch JSON; lanza Error con el mensaje del servidor ("No autorizado" si la sesión admin expiró). */
 export async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
-  if (r.status === 401 && !url.startsWith("/api/auth")) {
-    window.location.href = "/login";
-    throw new Error("Sesión expirada");
-  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j as { error?: string }).error || "Ocurrió un error");
   return j as T;

@@ -5,6 +5,7 @@ import { comprobantes, inscripciones } from "@/db/schema";
 import { esAdmin, HttpError, manejarError, noAutorizado } from "@/lib/auth";
 import { aCentimos, BANCOS, CEDULA_RE, esPeriodo, normCedula, periodoActual } from "@/lib/constants";
 import { obtenerCiclo, cerrado } from "@/lib/ciclo";
+import { ipDe, limitar } from "@/lib/limites";
 import { sanitizarTexto, ultimos4Celular } from "@/lib/ocr-parser";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +22,10 @@ export async function GET(req: NextRequest) {
 
 const txt = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
 
+/** Público: cualquiera puede inscribirse, con límite por IP. Solo el admin puede leer o modificar. */
 export async function POST(req: NextRequest) {
-  if (!(await esAdmin())) return noAutorizado();
   try {
+    if (!(await limitar(`insc:${ipDe(req)}`, 15, 60 * 60))) throw new HttpError("Demasiadas inscripciones desde esta conexión. Intenta más tarde.", 429);
     const b = await req.json().catch(() => { throw new HttpError("JSON inválido"); });
     const periodo = b.periodo ? String(b.periodo) : periodoActual();
     if (!esPeriodo(periodo)) throw new HttpError("Periodo inválido");

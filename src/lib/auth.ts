@@ -2,6 +2,14 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 const COOKIE = "ds_session";
+/** Clave de administrador: exactamente 4 letras y 4 números (8 caracteres, en cualquier orden). */
+export const PASSWORD_RE = /^(?=(?:.*[A-Za-z]){4})(?=(?:.*\d){4})[A-Za-z\d]{8}$/;
+export const adminConfigurado = () =>
+  PASSWORD_RE.test(process.env.ADMIN_PASSWORD ?? "") && (process.env.SESSION_SECRET ?? "").length >= 16;
+export function cronAutorizado(req: Request) {
+  const s = process.env.CRON_SECRET;
+  return !!s && req.headers.get("authorization") === `Bearer ${s}`;
+}
 const SIETE_DIAS = 7 * 24 * 60 * 60;
 const enc = new TextEncoder();
 
@@ -21,7 +29,7 @@ function iguales(a: string, b: string) {
 
 export async function passwordCorrecta(intento: string) {
   const real = process.env.ADMIN_PASSWORD;
-  if (!real) return false;
+  if (!real || !adminConfigurado() || !PASSWORD_RE.test(intento)) return false;
   return iguales(await hmac("pw:" + intento), await hmac("pw:" + real));
 }
 export async function iniciarSesion() {
@@ -34,11 +42,15 @@ export async function cerrarSesion() {
   (await cookies()).delete(COOKIE);
 }
 export async function esAdmin() {
-  const v = (await cookies()).get(COOKIE)?.value;
-  if (!v) return false;
-  const [exp, sig] = v.split(".");
-  if (!exp || !sig || Number(exp) < Date.now()) return false;
-  return iguales(sig, await hmac(exp));
+  try {
+    const v = (await cookies()).get(COOKIE)?.value;
+    if (!v) return false;
+    const [exp, sig] = v.split(".");
+    if (!exp || !sig || Number(exp) < Date.now()) return false;
+    return iguales(sig, await hmac(exp));
+  } catch {
+    return false;
+  }
 }
 export const noAutorizado = () => NextResponse.json({ error: "No autorizado" }, { status: 401 });
 

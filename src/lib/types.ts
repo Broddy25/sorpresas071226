@@ -13,7 +13,7 @@ export type CicloData = {
   ciclo: { estado: string; listaRecibidaEn: string | null; emitidoEn: string | null; informeEnviadoEn: string | null } | null;
   calc: { totalCents: number; fondoCents: number; porPersonaCents: number; restoCents: number };
   seleccionados: Seleccionado[];
-  informes: { id: number; asunto: string; destinatario: string; estado: string; createdAt: string }[];
+  informes: { id: number; tipo: string; asunto: string; destinatario: string; estado: string; createdAt: string }[];
   resumen: { miembros: number; verificados: number; pendientes: number };
   envio?: { enviado: boolean; asunto: string; contenido: string };
 };
@@ -24,4 +24,10 @@ export type PanelProps = {
   data: CicloData | null;
   cargar: () => Promise<void> | void;
   setMsg: (s: string) => void;
+};
+export type Publico = {
+  calc: { totalCents: number; fondoCents: number; porPersonaCents: number };
+  resumen: { miembros: number; verificados: number; pendientes: number };
+  estado: string;
+  cupos: number;
 };

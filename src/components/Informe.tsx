@@ -10,6 +10,7 @@ export default function Informe({ periodo, fechas, data, cargar, setMsg }: Panel
   const [enviando, setEnviando] = useState(false);
   const estado = data?.ciclo?.estado;
   const puedeEnviar = estado === "emitido" || estado === "informado";
+  const mensuales = (data?.informes ?? []).filter((i) => i.tipo === "mensual");
 
   useEffect(() => {
     api<{ asunto: string; contenido: string }>(`/api/informe?periodo=${periodo}`).then(setInf).catch((e) => setMsg((e as Error).message));
@@ -33,7 +34,7 @@ export default function Informe({ periodo, fechas, data, cargar, setMsg }: Panel
     <section className="rounded-[1.8rem] border border-stone-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-black"><FileText className="text-emerald-700" /> Informe del día 2</h2>
+          <h2 className="flex items-center gap-2 text-xl font-black"><FileText className="text-emerald-700" /> Informe mensual (día 2)</h2>
           <p className="mt-1 text-sm text-stone-500">Se envía el {fechas.informe} a <b>{DESTINATARIO_INFORME}</b>. Si el correo automático está configurado, sale solo ese día.</p>
         </div>
         <div className="flex gap-2">
@@ -46,11 +47,11 @@ export default function Informe({ periodo, fechas, data, cargar, setMsg }: Panel
       {!puedeEnviar && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">El informe se puede enviar después de emitir las sorpresas.</p>}
       <pre className="mt-5 whitespace-pre-wrap rounded-3xl bg-stone-900 p-6 font-mono text-sm leading-relaxed text-stone-100">{inf?.contenido ?? "Cargando…"}</pre>
       <h3 className="mt-6 font-black">Informes registrados</h3>
-      {(data?.informes ?? []).length === 0 ? (
+      {mensuales.length === 0 ? (
         <p className="mt-2 text-sm text-stone-500">Todavía no se ha enviado el informe de este periodo.</p>
       ) : (
         <div className="mt-3 space-y-2">
-          {data!.informes.map((i) => (
+          {mensuales.map((i) => (
             <div key={i.id} className="flex flex-wrap justify-between gap-2 rounded-2xl bg-stone-50 p-4 text-sm">
               <span><b>{i.asunto}</b><br /><span className="text-xs text-stone-500">Para {i.destinatario} · {new Date(i.createdAt).toLocaleString("es-VE")}</span></span>
               <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">{i.estado}</span>
