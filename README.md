@@ -9,7 +9,7 @@ Sistema de sorpresas mensuales: inscripción con comprobante de pago (OCR en el 
 | Sección | Acceso | Contenido |
 |---|---|---|
 | **Inscribir miembro** | público | Formulario + comprobante. Límite de 15 inscripciones/hora por conexión. |
-| **Admin** | clave de **4 letras + 4 números** | 12 seleccionados y emisión · Miembros y verificación · Informes (diario y mensual) · Variables de Vercel |
+| **Admin** | clave de **4 letras + 4 números** | 12 seleccionados y emisión (Ciclo) · Lista de nombres y apellidos · Miembros y verificación · Informes (diario y mensual) · Variables de Vercel · Seguridad (cambiar clave) |
 
 Públicamente solo se ven cifras agregadas (miembros, total, fondo). Los datos personales, comprobantes y la lista de 12 solo se ven dentro del Admin.
 
@@ -19,9 +19,9 @@ Públicamente solo se ven cifras agregadas (miembros, total, fondo). Los datos p
 - Del celular de origen solo se guardan los **últimos 4 dígitos** (también en el texto del OCR).
 - No se acepta la misma **referencia** dos veces, ni al mismo remitente dos veces en un periodo.
 - Una vez **emitido** el ciclo no se modifican inscripciones ni la lista.
-- Clave del Admin: se define en la variable `ADMIN_PASSWORD` de Vercel y debe tener **exactamente 4 letras y 4 números**. Tras **5 intentos fallidos** se bloquea 15 minutos por conexión.
+- **Clave del Admin:** exactamente **4 letras y 4 números**. La clave **inicial** es la de la variable `ADMIN_PASSWORD` (en `.env.example`: `ABCD1234`). Al entrar, el Admin avisa que sigues con la clave inicial y la cambias en **Admin → Seguridad**; la nueva se guarda cifrada (PBKDF2) en Turso y `ADMIN_PASSWORD` deja de usarse. Tras **5 intentos fallidos** se bloquea 15 minutos por conexión.
 
-> Una clave de 8 caracteres es más corta que lo recomendable. El bloqueo por intentos compensa parte del riesgo, pero evita claves obvias (nada de `ABCD1234`) y no la reutilices.
+> `ABCD1234` es una clave conocida: úsala solo para el primer ingreso y cámbiala de inmediato (la app rechaza claves obvias como esa al cambiarla). Mantén el repositorio **privado**, porque `.env.example` la muestra. En producción no existe clave por defecto: sin `ADMIN_PASSWORD` en Vercel nadie puede entrar. Solo con `npm run dev` y sin la variable se usa `ABCD1234`.
 
 ## Informes
 
@@ -42,7 +42,7 @@ turso db tokens create dar-sorpresa     # -> TURSO_AUTH_TOKEN
 
 ```bash
 npm install
-cp .env.example .env.local     # completa los valores (ADMIN_PASSWORD: 4 letras + 4 números)
+cp .env.example .env.local     # completa los valores (ADMIN_PASSWORD ya trae la clave inicial)
 npm run db:push                # crea / actualiza las tablas
 npm run dev                    # http://localhost:3000
 ```
@@ -76,7 +76,7 @@ Importa el repositorio y agrega en **Environment Variables**:
 | Variable | Valor |
 |---|---|
 | `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | de Turso |
-| `ADMIN_PASSWORD` | 4 letras + 4 números |
+| `ADMIN_PASSWORD` | clave inicial: `ABCD1234` (luego se cambia en Admin → Seguridad) |
 | `SESSION_SECRET` | `openssl rand -hex 32` |
 | `CRON_SECRET` | `openssl rand -hex 32` |
 | `RESEND_API_KEY`, `MAIL_FROM` | opcionales (envío automático) |

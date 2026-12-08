@@ -9,7 +9,7 @@ type V = { nombre: string; requerida: boolean; nota: string; valida?: (v: string
 const VARIABLES: V[] = [
   { nombre: "TURSO_DATABASE_URL", requerida: true, nota: "URL libsql:// de tu base en Turso", valida: (v) => /^(libsql|https):\/\//.test(v) },
   { nombre: "TURSO_AUTH_TOKEN", requerida: true, nota: "Token de Turso (turso db tokens create)" },
-  { nombre: "ADMIN_PASSWORD", requerida: true, nota: "Clave de este módulo: 4 letras y 4 números", valida: (v) => PASSWORD_RE.test(v) },
+  { nombre: "ADMIN_PASSWORD", requerida: false, nota: "Clave inicial del Admin (4 letras + 4 números). Después se cambia en Admin → Seguridad y deja de usarse", valida: (v) => PASSWORD_RE.test(v) },
   { nombre: "SESSION_SECRET", requerida: true, nota: "Mínimo 16 caracteres (openssl rand -hex 32)", valida: (v) => v.length >= 16 },
   { nombre: "CRON_SECRET", requerida: true, nota: "Autoriza al cron del informe (mismo valor en GitHub Secrets)", valida: (v) => v.length >= 16 },
   { nombre: "RESEND_API_KEY", requerida: false, nota: "Envío automático de informes por correo" },

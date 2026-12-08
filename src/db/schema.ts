@@ -99,3 +99,9 @@ export const limites = sqliteTable("limites", {
   cuenta: integer("cuenta").notNull().default(0),
   inicio: integer("inicio").notNull(), // segundos unix
 });
+
+/** Ajustes del sistema (p. ej. el hash de la clave del Admin cuando se cambia desde la app). */
+export const ajustes = sqliteTable("ajustes", {
+  clave: text("clave").primaryKey(),
+  valor: text("valor").notNull(),
+});

@@ -1,15 +1,17 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, Lock, LogOut, Mail, ShieldCheck, Trophy, Users } from "lucide-react";
+import { KeyRound, ListOrdered, Lock, LogOut, Mail, ShieldCheck, Trophy, Users } from "lucide-react";
 import { api, post } from "@/lib/client";
 import type { CicloData, Inscripcion } from "@/lib/types";
+import CambiarClave from "./CambiarClave";
 import Ciclo from "./Ciclo";
 import Config from "./Config";
 import Informe from "./Informe";
+import ListaNombres from "./ListaNombres";
 import InformeDiario from "./InformeDiario";
 import Miembros from "./Miembros";
 
-type Sub = "seleccionados" | "miembros" | "informes" | "variables";
+type Sub = "seleccionados" | "lista" | "miembros" | "informes" | "variables" | "seguridad";
 type Props = {
   periodo: string;
   fechas: { lista: string; emision: string; informe: string };
@@ -20,6 +22,7 @@ type Props = {
 export default function Admin({ periodo, fechas, setMsg, refrescarPublico }: Props) {
   const [sesion, setSesion] = useState<boolean | null>(null);
   const [configurado, setConfigurado] = useState(true);
+  const [claveInicial, setClaveInicial] = useState(false);
   const [pw, setPw] = useState("");
   const [error, setError] = useState("");
   const [entrando, setEntrando] = useState(false);
@@ -27,11 +30,13 @@ export default function Admin({ periodo, fechas, setMsg, refrescarPublico }: Pro
   const [rows, setRows] = useState<Inscripcion[]>([]);
   const [data, setData] = useState<CicloData | null>(null);
 
-  useEffect(() => {
-    api<{ admin: boolean; configurado: boolean }>("/api/auth")
-      .then((r) => { setConfigurado(r.configurado); setSesion(r.admin); })
-      .catch(() => setSesion(false));
-  }, []);
+  const estado = useCallback(
+    () => api<{ admin: boolean; configurado: boolean; claveInicial: boolean }>("/api/auth")
+      .then((r) => { setConfigurado(r.configurado); setSesion(r.admin); setClaveInicial(r.claveInicial); })
+      .catch(() => setSesion(false)),
+    [],
+  );
+  useEffect(() => { estado(); }, [estado]);
 
   const cargar = useCallback(async () => {
     try {
@@ -50,7 +55,7 @@ export default function Admin({ periodo, fechas, setMsg, refrescarPublico }: Pro
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
     setEntrando(true); setError("");
-    try { await post("/api/auth", { password: pw }); setPw(""); setSesion(true); }
+    try { await post("/api/auth", { password: pw }); setPw(""); await estado(); }
     catch (err) { setError((err as Error).message); }
     setEntrando(false);
   }
@@ -68,7 +73,7 @@ export default function Admin({ periodo, fechas, setMsg, refrescarPublico }: Pro
         <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-800 text-amber-300"><ShieldCheck className="h-6 w-6" /></div>
         <h2 className="mt-4 text-2xl font-black">Módulo Admin</h2>
         <p className="mt-1 text-sm text-stone-500">Aquí se administran los 12 seleccionados, los miembros, los informes y las variables. Ingresa la clave de <b>4 letras y 4 números</b>.</p>
-        {!configurado && <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">El administrador aún no está configurado: define ADMIN_PASSWORD (4 letras + 4 números) y SESSION_SECRET en las variables de Vercel.</p>}
+        {!configurado && <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">El administrador aún no está configurado: define SESSION_SECRET y ADMIN_PASSWORD (4 letras + 4 números) en las variables de Vercel.</p>}
         <label htmlFor="pw" className="mt-5 block text-xs font-bold text-stone-600">Clave</label>
         <input id="pw" type="password" autoComplete="current-password" maxLength={8} required value={pw} onChange={(e) => setPw(e.target.value)}
           className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2.5 font-mono tracking-widest outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
@@ -82,13 +87,21 @@ export default function Admin({ periodo, fechas, setMsg, refrescarPublico }: Pro
 
   const subs: [Sub, string, typeof Users][] = [
     ["seleccionados", `12 seleccionados (${data?.seleccionados.length ?? 0}/12)`, Trophy],
+    ["lista", "Lista de nombres", ListOrdered],
     ["miembros", `Miembros (${rows.length})`, Users],
     ["informes", "Informes", Mail],
     ["variables", "Variables de Vercel", KeyRound],
+    ["seguridad", "Seguridad", ShieldCheck],
   ];
   const props = { periodo, fechas, rows, data, cargar, setMsg };
   return (
     <div>
+      {claveInicial && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+          <span>Estás usando la clave inicial. Cámbiala para proteger los datos de los miembros.</span>
+          <button onClick={() => setSub("seguridad")} className="rounded-full bg-amber-400 px-4 py-1.5 text-xs font-black text-emerald-950">Cambiar clave</button>
+        </div>
+      )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1">
           {subs.map(([k, label, Icon]) => (
@@ -103,6 +116,8 @@ export default function Admin({ periodo, fechas, setMsg, refrescarPublico }: Pro
       {sub === "miembros" && <Miembros {...props} />}
       {sub === "informes" && <div className="space-y-5"><InformeDiario periodo={periodo} setMsg={setMsg} /><Informe {...props} /></div>}
       {sub === "variables" && <Config setMsg={setMsg} />}
+      {sub === "lista" && <ListaNombres rows={rows} data={data} periodo={periodo} setMsg={setMsg} />}
+      {sub === "seguridad" && <CambiarClave inicial={claveInicial} onCambiada={() => setClaveInicial(false)} setMsg={setMsg} />}
     </div>
   );
 }
